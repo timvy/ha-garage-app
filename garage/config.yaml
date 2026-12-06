@@ -9,7 +9,6 @@ arch:
   - amd64
 init: false
 startup: services
-boot: auto
 # Garage keeps its metadata database in /data; stop it during backups so
 # the database is captured in a consistent state.
 backup: cold
