@@ -3,7 +3,7 @@ name: Garage
 version: "2.6.0"
 slug: garage
 description: Lightweight, self-hosted, S3-compatible object storage
-url: https://github.com/OWNER/ha-garage-app/tree/main/garage
+url: https://github.com/timvy/ha-garage-app/tree/main/garage
 arch:
   - aarch64
   - amd64

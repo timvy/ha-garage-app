@@ -3,7 +3,7 @@
 A Home Assistant app (add-on) repository for [Garage](https://garagehq.deuxfleurs.fr/),
 a lightweight, self-hosted, S3-compatible object store.
 
-[![Open your Home Assistant instance and show the add app repository dialog.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FOWNER%2Fha-garage-app)
+[![Open your Home Assistant instance and show the add app repository dialog.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Ftimvy%2Fha-garage-app)
 
 ## Apps
 
@@ -16,7 +16,7 @@ See [garage/DOCS.md](garage/DOCS.md).
 ## Installation
 
 1. **Settings → Apps → App Store → ⋮ → Repositories**.
-2. Add `https://github.com/OWNER/ha-garage-app`.
+2. Add `https://github.com/timvy/ha-garage-app`.
 3. Install **Garage**.
 
 The app is built on your Home Assistant host from its Dockerfile, which copies
