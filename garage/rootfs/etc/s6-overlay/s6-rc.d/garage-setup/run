@@ -1,0 +1,118 @@
+#!/command/with-contenv bashio
+# shellcheck shell=bash
+# ==============================================================================
+# Once Garage is up: assign this node a role in the cluster layout, then create
+# the access keys and buckets listed in the add-on options.
+# ==============================================================================
+
+readonly LAYOUT_STATE=/data/.layout_state
+
+# opt_bool <key> <default>: succeeds if the option is true.
+opt_bool() {
+    local value
+    value=$(bashio::config "$1")
+    if [[ -z "${value}" || "${value}" == "null" ]]; then
+        value=$2
+    fi
+    [[ "${value}" == "true" ]]
+}
+
+# --- Wait for the daemon ------------------------------------------------------
+bashio::log.info "Waiting for Garage to accept connections..."
+for _ in $(seq 1 60); do
+    garage status > /dev/null 2>&1 && break
+    sleep 1
+done
+garage status > /dev/null 2>&1 \
+    || bashio::exit.nok "Garage did not become ready within 60 seconds"
+
+# --- Cluster layout -----------------------------------------------------------
+if bashio::config.true 'manage_layout'; then
+    node_id=$(garage node id -q 2> /dev/null | cut -d@ -f1)
+    zone=$(bashio::config 'zone')
+    capacity=$(bashio::config 'capacity')
+    desired="${node_id} ${zone} ${capacity}"
+
+    if [[ "$(cat "${LAYOUT_STATE}" 2> /dev/null)" != "${desired}" ]]; then
+        bashio::log.info "Assigning node ${node_id:0:16} to zone '${zone}' with capacity ${capacity}"
+        garage layout assign -z "${zone}" -c "${capacity}" "${node_id}" \
+            || bashio::exit.nok "Could not assign the layout role"
+
+        layout=$(garage layout show)
+        version=$(sed -n 's/^Current cluster layout version: *\([0-9]*\).*/\1/p' <<< "${layout}")
+        if grep -q "STAGED ROLE CHANGES" <<< "${layout}"; then
+            garage layout apply --version "$((${version:-0} + 1))" \
+                || bashio::exit.nok "Could not apply the cluster layout"
+            bashio::log.info "Cluster layout version $((${version:-0} + 1)) applied"
+        fi
+        echo "${desired}" > "${LAYOUT_STATE}"
+    else
+        bashio::log.info "Cluster layout is up to date"
+    fi
+else
+    bashio::log.info "Layout management is disabled; manage it with 'garage layout'"
+fi
+
+# --- Access keys --------------------------------------------------------------
+key_count=$(jq '.keys | length' /data/options.json)
+for ((i = 0; i < ${key_count:-0}; i++)); do
+    name=$(bashio::config "keys[${i}].name")
+
+    if garage key info "${name}" > /dev/null 2>&1; then
+        bashio::log.debug "Access key '${name}' already exists"
+    elif bashio::config.has_value "keys[${i}].access_key_id" \
+        && bashio::config.has_value "keys[${i}].secret_access_key"; then
+        if garage key import --yes -n "${name}" \
+            "$(bashio::config "keys[${i}].access_key_id")" \
+            "$(bashio::config "keys[${i}].secret_access_key")" > /dev/null; then
+            bashio::log.info "Imported access key '${name}'"
+        else
+            bashio::log.error "Could not import access key '${name}'"
+        fi
+    elif garage key create "${name}" > /dev/null; then
+        bashio::log.info "Created access key '${name}':"
+        garage key info --show-secret "${name}"
+    else
+        bashio::log.error "Could not create access key '${name}'"
+    fi
+done
+
+# --- Buckets ------------------------------------------------------------------
+bucket_count=$(jq '.buckets | length' /data/options.json)
+for ((i = 0; i < ${bucket_count:-0}; i++)); do
+    bucket=$(bashio::config "buckets[${i}].name")
+
+    if ! garage bucket info "${bucket}" > /dev/null 2>&1; then
+        if garage bucket create "${bucket}" > /dev/null; then
+            bashio::log.info "Created bucket '${bucket}'"
+        else
+            bashio::log.error "Could not create bucket '${bucket}'"
+            continue
+        fi
+    fi
+
+    if bashio::config.has_value "buckets[${i}].key"; then
+        key=$(bashio::config "buckets[${i}].key")
+        flags=()
+        opt_bool "buckets[${i}].read" true && flags+=(--read)
+        opt_bool "buckets[${i}].write" true && flags+=(--write)
+        opt_bool "buckets[${i}].owner" false && flags+=(--owner)
+        if ((${#flags[@]} > 0)); then
+            if garage bucket allow "${flags[@]}" "${bucket}" --key "${key}" > /dev/null; then
+                bashio::log.info "Granted ${flags[*]} on '${bucket}' to key '${key}'"
+            else
+                bashio::log.error "Could not grant key '${key}' access to bucket '${bucket}'"
+            fi
+        fi
+    fi
+
+    if opt_bool "buckets[${i}].website" false; then
+        if garage bucket website --allow "${bucket}" > /dev/null; then
+            bashio::log.info "Website access enabled for bucket '${bucket}'"
+        else
+            bashio::log.error "Could not enable website access for bucket '${bucket}'"
+        fi
+    fi
+done
+
+bashio::log.info "Garage is ready"

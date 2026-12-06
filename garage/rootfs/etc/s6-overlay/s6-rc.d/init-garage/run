@@ -1,0 +1,93 @@
+#!/command/with-contenv bashio
+# shellcheck shell=bash
+# ==============================================================================
+# Render /etc/garage.toml from the add-on options.
+# Secrets that are not set in the options are generated once and kept in /data.
+# ==============================================================================
+
+readonly CONFIG=/etc/garage.toml
+readonly META_DIR=/data/meta
+readonly SECRETS_DIR=/data/secrets
+
+# Print the option if set, otherwise a value generated once and persisted.
+secret() {
+    local option=$1 generator=$2
+    local file="${SECRETS_DIR}/${option}"
+
+    if bashio::config.has_value "${option}"; then
+        bashio::config "${option}"
+        return
+    fi
+    if [[ ! -s "${file}" ]]; then
+        "${generator}" > "${file}"
+        chmod 600 "${file}"
+    fi
+    cat "${file}"
+}
+
+gen_hex() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+gen_token() { head -c 32 /dev/urandom | base64 | tr -d '\n'; }
+
+# Quote a value as a TOML string; option schemas exclude quotes and backslashes.
+q() { printf '"%s"' "$1"; }
+
+data_dir=$(bashio::config 'data_dir')
+mkdir -p "${META_DIR}" "${SECRETS_DIR}" "${data_dir}" \
+    || bashio::exit.nok "Could not create the data directory ${data_dir}"
+chmod 700 "${SECRETS_DIR}"
+
+rpc_secret=$(secret rpc_secret gen_hex)
+admin_token=$(secret admin_token gen_token)
+metrics_token=$(secret metrics_token gen_token)
+
+if bashio::config.has_value 'rpc_public_addr'; then
+    rpc_public_addr=$(bashio::config 'rpc_public_addr')
+else
+    rpc_public_addr="127.0.0.1:3901"
+fi
+
+peers=()
+for peer in $(bashio::config 'bootstrap_peers'); do
+    peers+=("$(q "${peer}")")
+done
+
+{
+    echo "metadata_dir = $(q "${META_DIR}")"
+    echo "data_dir = $(q "${data_dir}")"
+    echo "db_engine = $(q "$(bashio::config 'db_engine')")"
+    echo "replication_factor = $(bashio::config 'replication_factor')"
+    echo "consistency_mode = $(q "$(bashio::config 'consistency_mode')")"
+    echo "compression_level = $(bashio::config 'compression_level')"
+    if bashio::config.has_value 'metadata_auto_snapshot_interval'; then
+        echo "metadata_auto_snapshot_interval = $(q "$(bashio::config 'metadata_auto_snapshot_interval')")"
+    fi
+    echo
+    echo "rpc_bind_addr = \"0.0.0.0:3901\""
+    echo "rpc_public_addr = $(q "${rpc_public_addr}")"
+    echo "rpc_secret = $(q "${rpc_secret}")"
+    echo "bootstrap_peers = [$(IFS=,; echo "${peers[*]}")]"
+    echo
+    echo "[s3_api]"
+    echo "api_bind_addr = \"0.0.0.0:3900\""
+    echo "s3_region = $(q "$(bashio::config 's3_region')")"
+    if bashio::config.has_value 's3_root_domain'; then
+        echo "root_domain = $(q "$(bashio::config 's3_root_domain')")"
+    fi
+    echo
+    echo "[s3_web]"
+    echo "bind_addr = \"0.0.0.0:3902\""
+    if bashio::config.has_value 'web_root_domain'; then
+        echo "root_domain = $(q "$(bashio::config 'web_root_domain')")"
+    else
+        echo "root_domain = \".web.garage.localhost\""
+    fi
+    echo "index = \"index.html\""
+    echo
+    echo "[admin]"
+    echo "api_bind_addr = \"0.0.0.0:3903\""
+    echo "admin_token = $(q "${admin_token}")"
+    echo "metrics_token = $(q "${metrics_token}")"
+} > "${CONFIG}"
+chmod 600 "${CONFIG}"
+
+bashio::log.info "Garage configuration written (metadata: ${META_DIR}, data: ${data_dir})"

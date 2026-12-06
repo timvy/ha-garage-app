@@ -1,0 +1,76 @@
+---
+name: Garage
+version: "2.6.0"
+slug: garage
+description: Lightweight, self-hosted, S3-compatible object storage
+url: https://github.com/OWNER/ha-garage-app/tree/main/garage
+arch:
+  - aarch64
+  - amd64
+init: false
+startup: services
+boot: auto
+# Garage keeps its metadata database in /data; stop it during backups so
+# the database is captured in a consistent state.
+backup: cold
+map:
+  - type: share
+    read_only: false
+  - type: media
+    read_only: false
+ports:
+  3900/tcp: 3900
+  3901/tcp: null
+  3902/tcp: 3902
+  3903/tcp: null
+ports_description:
+  3900/tcp: S3 API
+  3901/tcp: RPC (only needed for multi-node clusters)
+  3902/tcp: Static website hosting
+  3903/tcp: Admin API and Prometheus metrics
+options:
+  log_level: info
+  data_dir: /share/garage/data
+  manage_layout: true
+  zone: dc1
+  capacity: 100G
+  replication_factor: 1
+  consistency_mode: consistent
+  db_engine: lmdb
+  metadata_auto_snapshot_interval: 6h
+  compression_level: 1
+  s3_region: garage
+  bootstrap_peers: []
+  keys: []
+  buckets: []
+schema:
+  log_level: list(trace|debug|info|warn|error)
+  data_dir: match(^/(share|media|data)/[A-Za-z0-9._/-]+$)
+  manage_layout: bool
+  zone: match(^[A-Za-z0-9._-]+$)
+  capacity: match(^[0-9]+(\.[0-9]+)? ?([KMGTP]i?B?|B)?$)
+  replication_factor: int(1,7)
+  consistency_mode: list(consistent|degraded|dangerous)
+  db_engine: list(lmdb|sqlite|fjall)
+  metadata_auto_snapshot_interval: match(^([0-9]+[smhd])?$)
+  compression_level: int(-99,22)
+  s3_region: match(^[A-Za-z0-9-]+$)
+  s3_root_domain: match(^\.[A-Za-z0-9.-]+$)?
+  web_root_domain: match(^\.[A-Za-z0-9.-]+$)?
+  rpc_public_addr: match(^[^"\s]+:[0-9]+$)?
+  rpc_secret: match(^[0-9a-f]{64}$)?
+  admin_token: password?
+  metrics_token: password?
+  bootstrap_peers:
+    - match(^[0-9a-f]{64}@[^"\s]+:[0-9]+$)
+  keys:
+    - name: match(^[A-Za-z0-9._-]+$)
+      access_key_id: match(^GK[0-9a-f]{24}$)?
+      secret_access_key: match(^[0-9a-f]{64}$)?
+  buckets:
+    - name: match(^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$)
+      key: match(^[A-Za-z0-9._-]+$)?
+      read: bool?
+      write: bool?
+      owner: bool?
+      website: bool?

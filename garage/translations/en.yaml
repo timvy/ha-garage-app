@@ -1,0 +1,67 @@
+---
+configuration:
+  log_level:
+    name: Log level
+    description: How much Garage writes to the log.
+  data_dir:
+    name: Data directory
+    description: Where object data is stored (below /share, /media or /data).
+  manage_layout:
+    name: Manage cluster layout
+    description: Assign this node its zone and capacity automatically.
+  zone:
+    name: Zone
+    description: Zone (site) name of this node in the cluster layout.
+  capacity:
+    name: Capacity
+    description: Storage capacity of this node, for example 500G or 2T.
+  replication_factor:
+    name: Replication factor
+    description: Number of copies of each object. Keep 1 for a single node.
+  consistency_mode:
+    name: Consistency mode
+    description: Read/write consistency mode.
+  db_engine:
+    name: Metadata database engine
+    description: lmdb is recommended. Changing it later needs a manual conversion.
+  metadata_auto_snapshot_interval:
+    name: Metadata snapshot interval
+    description: How often to snapshot the metadata database, for example 6h. Empty disables it.
+  compression_level:
+    name: Compression level
+    description: zstd compression level for stored data.
+  s3_region:
+    name: S3 region
+    description: Region name that S3 clients must use.
+  s3_root_domain:
+    name: S3 root domain
+    description: Enables virtual-host-style requests, for example .s3.example.com.
+  web_root_domain:
+    name: Website root domain
+    description: Root domain for bucket websites, for example .web.example.com.
+  rpc_public_addr:
+    name: RPC public address
+    description: Address other Garage nodes use to reach this one, for example 192.168.1.10:3901.
+  rpc_secret:
+    name: RPC secret
+    description: Shared cluster secret (64 hex characters). Generated when empty.
+  admin_token:
+    name: Admin API token
+    description: Generated when empty.
+  metrics_token:
+    name: Metrics token
+    description: Generated when empty.
+  bootstrap_peers:
+    name: Bootstrap peers
+    description: Other nodes to connect to, as <node id>@<host>:3901.
+  keys:
+    name: Access keys
+    description: Access keys to create if missing.
+  buckets:
+    name: Buckets
+    description: Buckets to create if missing, with the key that may use them.
+network:
+  3900/tcp: S3 API
+  3901/tcp: RPC (only needed for multi-node clusters)
+  3902/tcp: Static website hosting
+  3903/tcp: Admin API and Prometheus metrics

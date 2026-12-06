@@ -1,0 +1,12 @@
+#!/command/with-contenv bashio
+# shellcheck shell=bash
+# ==============================================================================
+# Run the Garage server.
+# ==============================================================================
+
+RUST_LOG="garage=$(bashio::config 'log_level' 'info')"
+export RUST_LOG
+export RUST_BACKTRACE=1
+
+bashio::log.info "Starting Garage $(garage --version 2>/dev/null | head -n1)..."
+exec garage -c /etc/garage.toml server
