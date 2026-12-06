@@ -24,6 +24,9 @@ configuration:
   db_engine:
     name: Metadata database engine
     description: lmdb is recommended. Changing it later needs a manual conversion.
+  lmdb_map_size:
+    name: LMDB map size
+    description: Maximum size of the lmdb metadata database (default 64G).
   metadata_auto_snapshot_interval:
     name: Metadata snapshot interval
     description: How often to snapshot the metadata database, for example 6h. Empty disables it.

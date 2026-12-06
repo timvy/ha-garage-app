@@ -68,6 +68,14 @@ The metadata database: `lmdb` (recommended), `sqlite` or `fjall`
 (experimental). Changing it after the first start requires a manual
 conversion with `garage convert-db`.
 
+### `lmdb_map_size` (optional)
+
+Maximum size of the `lmdb` metadata database, `64G` by default. LMDB reserves
+this much virtual address space when it starts. Garage's own default of 1 TiB
+fails on kernels with a small address space, such as Raspberry Pi kernels,
+with an `OutOfMemory error while trying to open LMDB database`. 64 GiB of
+metadata is enough for many millions of objects.
+
 ### `metadata_auto_snapshot_interval`
 
 How often Garage takes a snapshot of its metadata database, for example

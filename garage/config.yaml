@@ -1,6 +1,6 @@
 ---
 name: Garage
-version: "2.6.0"
+version: "2.6.0.1"
 slug: garage
 description: Lightweight, self-hosted, S3-compatible object storage
 url: https://github.com/timvy/ha-garage-app/tree/main/garage
@@ -51,6 +51,7 @@ schema:
   replication_factor: int(1,7)
   consistency_mode: list(consistent|degraded|dangerous)
   db_engine: list(lmdb|sqlite|fjall)
+  lmdb_map_size: match(^[0-9]+ ?([KMGT]i?B?)?$)?
   metadata_auto_snapshot_interval: match(^([0-9]+[smhd])?$)
   compression_level: int(-99,22)
   s3_region: match(^[A-Za-z0-9-]+$)

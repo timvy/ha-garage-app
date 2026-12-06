@@ -55,6 +55,11 @@ done
     echo "metadata_dir = $(q "${META_DIR}")"
     echo "data_dir = $(q "${data_dir}")"
     echo "db_engine = $(q "$(bashio::config 'db_engine')")"
+    if [[ "$(bashio::config 'db_engine')" == "lmdb" ]]; then
+        # Garage reserves 1 TiB of address space for LMDB by default, more than
+        # some ARM kernels (e.g. Raspberry Pi, 39-bit VA) allow one process.
+        echo "lmdb_map_size = $(q "$(bashio::config 'lmdb_map_size' '64G')")"
+    fi
     echo "replication_factor = $(bashio::config 'replication_factor')"
     echo "consistency_mode = $(q "$(bashio::config 'consistency_mode')")"
     echo "compression_level = $(bashio::config 'compression_level')"

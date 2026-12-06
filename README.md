@@ -34,6 +34,10 @@ and merge; Home Assistant then offers the update to everyone who installed
 the app. Major versions are marked in the pull request because they can need
 a migration.
 
+For changes to the app itself with the same Garage version, add a fourth
+number to the app version (`2.6.0.1`, `2.6.0.2`, ...): Home Assistant sees
+that as newer than `2.6.0` and older than the next Garage release.
+
 You can also run the workflow by hand from the **Actions** tab. Dependabot
 keeps the GitHub Actions used by CI up to date.
 
