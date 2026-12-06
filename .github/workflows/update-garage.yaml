@@ -1,0 +1,86 @@
+name: Update Garage
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the latest Garage release
+        id: check
+        run: |
+          current=$(sed -n 's/^  GARAGE_VERSION: *//p' garage/build.yaml)
+          latest=$(curl -fsSL "https://hub.docker.com/v2/repositories/dxflrs/garage/tags?page_size=100&ordering=last_updated" \
+            | jq -r '.results[].name' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+            | sort -V | tail -n1)
+          echo "Current: ${current}, latest: ${latest}"
+          newest=$(printf '%s\n' "${current}" "${latest}" | sort -V | tail -n1)
+          if [[ -n "${latest}" && "${latest}" != "${current}" && "${newest}" == "${latest}" ]]; then
+            echo "update=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "current=${current}" >> "$GITHUB_OUTPUT"
+          echo "latest=${latest}" >> "$GITHUB_OUTPUT"
+          echo "major=$([[ "${current%%.*}" != "${latest%%.*}" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Open a pull request
+        if: steps.check.outputs.update == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT: ${{ steps.check.outputs.current }}
+          LATEST: ${{ steps.check.outputs.latest }}
+          MAJOR: ${{ steps.check.outputs.major }}
+        run: |
+          branch="update/garage-${LATEST}"
+          if git ls-remote --exit-code --heads origin "${branch}" > /dev/null; then
+            echo "Branch ${branch} already exists; nothing to do."
+            exit 0
+          fi
+
+          version="${LATEST#v}"
+          sed -i "s/^  GARAGE_VERSION: .*/  GARAGE_VERSION: ${LATEST}/" garage/build.yaml
+          sed -i "s/^ARG GARAGE_VERSION=.*/ARG GARAGE_VERSION=${LATEST}/" garage/Dockerfile
+          sed -i "s/^version: .*/version: \"${version}\"/" garage/config.yaml
+          python3 - "${version}" "${LATEST}" <<'PY'
+          import sys
+          version, tag = sys.argv[1], sys.argv[2]
+          path = "garage/CHANGELOG.md"
+          text = open(path).read()
+          entry = (f"## {version}\n\n- Update Garage to {tag} "
+                   f"([release notes](https://git.deuxfleurs.fr/Deuxfleurs/garage/releases/tag/{tag})).\n\n")
+          head, sep, rest = text.partition("## ")
+          open(path, "w").write(head + entry + sep + rest)
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "${branch}"
+          git commit -am "Update Garage to ${LATEST}"
+          git push origin "${branch}"
+
+          body="Updates Garage from ${CURRENT} to ${LATEST}.
+
+          Release notes: https://git.deuxfleurs.fr/Deuxfleurs/garage/releases/tag/${LATEST}
+
+          Merging this publishes app version ${version}; Home Assistant then offers the update to everyone who installed the app."
+          if [[ "${MAJOR}" == "true" ]]; then
+            body="${body}
+
+          **This is a major version update.** Check the release notes and Garage's upgrade guide for migration steps before merging, and say what users must do in the changelog."
+          fi
+          gh pr create --base main --head "${branch}" \
+            --title "Update Garage to ${LATEST}" --body "${body}"
+
+          # Pull requests opened with GITHUB_TOKEN do not trigger workflows,
+          # so start the checks on the new branch explicitly.
+          gh workflow run lint.yaml --ref "${branch}"

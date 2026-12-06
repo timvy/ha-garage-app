@@ -24,11 +24,18 @@ the static `garage` binary from the official `dxflrs/garage` image.
 
 ## Updating Garage
 
-Change `GARAGE_VERSION` in `garage/build.yaml` (and the default in
-`garage/Dockerfile`), bump `version` in `garage/config.yaml`, and add a
-`garage/CHANGELOG.md` entry. Read the
+The **Update Garage** workflow runs daily. When a new stable `dxflrs/garage`
+release appears, it opens a pull request that bumps `GARAGE_VERSION` in
+`garage/build.yaml` and `garage/Dockerfile`, the app `version` in
+`garage/config.yaml`, and adds a `garage/CHANGELOG.md` entry. CI builds both
+architectures on that branch. Read the
 [Garage release notes](https://git.deuxfleurs.fr/Deuxfleurs/garage/releases)
-first: major versions can need a migration.
+and merge; Home Assistant then offers the update to everyone who installed
+the app. Major versions are marked in the pull request because they can need
+a migration.
+
+You can also run the workflow by hand from the **Actions** tab. Dependabot
+keeps the GitHub Actions used by CI up to date.
 
 ## License
 
